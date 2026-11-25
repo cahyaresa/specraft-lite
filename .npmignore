@@ -1,0 +1,6 @@
+src/
+tsconfig.json
+generated_specs/
+.env
+specraft.config.json
+*.test.*

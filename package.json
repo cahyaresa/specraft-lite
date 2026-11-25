@@ -1,0 +1,45 @@
+{
+  "name": "specraft-lite",
+  "version": "0.1.0",
+  "description": "Lightweight AI Engineering Spec Compiler (Jira + Confluence + Figma -> Atomic Markdown Specs). Usable as a Node.js library, CLI, or minimal HTML UI.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "specraft-lite": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "public",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "node --watch dist/cli.js",
+    "test": "npm run build && node --test dist/**/*.test.js"
+  },
+  "keywords": [
+    "jira",
+    "confluence",
+    "figma",
+    "markdown",
+    "spec",
+    "ai-agent",
+    "user-stories",
+    "cli"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}
