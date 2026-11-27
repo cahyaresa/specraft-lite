@@ -13,6 +13,7 @@ Usage:
 
 Options:
   -c, --confluence <url|id>   Confluence page URL or ID
+  -a, --api <path|url|json>   API contract (Postman/OpenAPI .json path, JSON, or Confluence URL)
   -f, --figma <url>           Figma design URL (repeatable)
   -t, --text <requirement>    Raw requirement text (offline/direct mode)
   -o, --out <dir>             Output directory (default: ./generated_specs)
@@ -33,6 +34,7 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: {
       confluence: { type: 'string', short: 'c' },
+      api: { type: 'string', short: 'a' },
       figma: { type: 'string', short: 'f', multiple: true },
       text: { type: 'string', short: 't' },
       out: { type: 'string', short: 'o' },
@@ -56,7 +58,7 @@ async function main(): Promise<void> {
   }
 
   const issueKey = positionals[0];
-  if (!issueKey && !values.confluence && !values.text) {
+  if (!issueKey && !values.confluence && !values.text && !values.api) {
     console.log(HELP_TEXT.trim());
     process.exitCode = 1;
     return;
@@ -65,6 +67,7 @@ async function main(): Promise<void> {
   const result = await compileSpec({
     issueKey,
     confluenceUrl: values.confluence,
+    apiContract: values.api,
     figmaUrls: values.figma,
     rawRequirement: values.text,
     writeFiles: !values['no-write'],

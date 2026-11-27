@@ -4,6 +4,7 @@ export { fetchJiraIssue } from './services/jira.js';
 export { fetchConfluencePage } from './services/confluence.js';
 export { fetchFigmaMetadata, parseFigmaUrl } from './services/figma.js';
 export { decomposeStories } from './services/decomposer.js';
+export { parseApiContract } from './services/collection-parser.js';
 export {
   buildMasterExecutionPlan,
   buildStoryMarkdown,
@@ -15,6 +16,7 @@ export {
   htmlToMarkdown,
 } from './utils/url-extractor.js';
 export type {
+  ApiContractSummary,
   CompileOptions,
   CompileResult,
   ConfluencePage,

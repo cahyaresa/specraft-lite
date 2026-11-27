@@ -54,3 +54,29 @@ test('compileSpec works in offline rawRequirement mode and writes markdown files
     await rm(tempDir, { recursive: true, force: true });
   }
 });
+
+test('compileSpec parses Postman Collection JSON into apiContract and stories', async () => {
+  const postmanJson = JSON.stringify({
+    info: { name: 'Orders API' },
+    item: [
+      {
+        name: 'Create Order',
+        request: {
+          method: 'POST',
+          url: { path: ['api', 'v1', 'orders'] },
+          body: { raw: '{"itemId": 1}' },
+        },
+      },
+    ],
+  });
+
+  const result = await compileSpec({
+    issueKey: 'ORD-10',
+    apiContract: postmanJson,
+    writeFiles: false,
+  });
+
+  assert.equal(result.apiContract?.title, 'Orders API');
+  assert.deepEqual(result.apiContract?.endpoints, ['POST /api/v1/orders']);
+  assert.ok(result.stories.some((s) => s.markdownContent?.includes('POST /api/v1/orders')));
+});

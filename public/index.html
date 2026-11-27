@@ -142,6 +142,19 @@
           </div>
         </div>
         <div style="margin-top: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
+            <label for="apiContract" style="margin-bottom: 0;">API Contract / Collection JSON (optional)</label>
+            <label style="margin-bottom: 0; cursor: pointer; color: var(--accent); font-size: 0.8rem;">
+              Load .json file
+              <input id="apiFile" type="file" accept=".json,application/json" style="display: none;" />
+            </label>
+          </div>
+          <textarea
+            id="apiContract"
+            placeholder="Paste Postman Collection JSON, OpenAPI JSON, or Confluence API Contract URL..."
+          ></textarea>
+        </div>
+        <div style="margin-top: 12px">
           <label for="rawRequirement">Raw Requirement (optional / offline mode)</label>
           <textarea
             id="rawRequirement"
@@ -163,6 +176,14 @@
       const submitBtn = document.getElementById('submitBtn');
       const statusText = document.getElementById('statusText');
       const outputEl = document.getElementById('output');
+      const apiFileEl = document.getElementById('apiFile');
+      const apiContractEl = document.getElementById('apiContract');
+
+      apiFileEl.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        apiContractEl.value = await file.text();
+      });
 
       fetch('/api/status')
         .then((r) => r.json())
@@ -193,6 +214,7 @@
             body: JSON.stringify({
               issueKey: document.getElementById('issueKey').value,
               confluenceUrl: document.getElementById('confluenceUrl').value,
+              apiContract: apiContractEl.value,
               figmaUrl: document.getElementById('figmaUrl').value,
               rawRequirement: document.getElementById('rawRequirement').value,
             }),

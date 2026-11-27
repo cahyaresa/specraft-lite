@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type {
+  ApiContractSummary,
   ConfluencePage,
   FigmaMetadata,
   JiraIssue,
@@ -21,8 +22,9 @@ export function buildStoryMarkdown(params: {
   jira?: JiraIssue;
   confluence?: ConfluencePage;
   figmaList?: FigmaMetadata[];
+  apiContract?: ApiContractSummary;
 }): string {
-  const { issueKey, story, jira, confluence, figmaList = [] } = params;
+  const { issueKey, story, jira, confluence, figmaList = [], apiContract } = params;
   const lines: string[] = [];
 
   lines.push(`# [${story.id}] ${story.title}`, '');
@@ -68,12 +70,17 @@ export function buildStoryMarkdown(params: {
     lines.push('');
   }
 
-  if (story.apiSpecs && story.apiSpecs.length > 0) {
+  if ((story.apiSpecs && story.apiSpecs.length > 0) || apiContract) {
     lines.push('## 4. API & Data Contract');
-    for (const api of story.apiSpecs) {
-      lines.push(`- \`${api}\``);
+    if (story.apiSpecs && story.apiSpecs.length > 0) {
+      for (const api of story.apiSpecs) {
+        lines.push(`- \`${api}\``);
+      }
+      lines.push('');
     }
-    lines.push('');
+    if (apiContract?.markdown) {
+      lines.push(apiContract.markdown, '');
+    }
   }
 
   lines.push('## 5. Technical Implementation Details');
@@ -135,13 +142,14 @@ export async function writeSpecFiles(params: {
   jira?: JiraIssue;
   confluence?: ConfluencePage;
   figmaList?: FigmaMetadata[];
+  apiContract?: ApiContractSummary;
 }): Promise<{ jobDir: string; masterPlanPath: string; masterPlanMarkdown: string }> {
-  const { outputDir, issueKey, stories, jira, confluence, figmaList = [] } = params;
+  const { outputDir, issueKey, stories, jira, confluence, figmaList = [], apiContract } = params;
   const jobDir = resolve(outputDir, issueKey);
   await mkdir(jobDir, { recursive: true });
 
   for (const story of stories) {
-    const md = buildStoryMarkdown({ issueKey, story, jira, confluence, figmaList });
+    const md = buildStoryMarkdown({ issueKey, story, jira, confluence, figmaList, apiContract });
     story.markdownContent = md;
 
     const filename = `${String(story.storyNumber).padStart(2, '0')}-${sanitizeFilename(story.title)}.md`;

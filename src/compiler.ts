@@ -1,4 +1,8 @@
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { basename } from 'node:path';
 import { loadConfig } from './config.js';
+import { parseApiContract } from './services/collection-parser.js';
 import { fetchConfluencePage } from './services/confluence.js';
 import { decomposeStories } from './services/decomposer.js';
 import { fetchFigmaMetadata } from './services/figma.js';
@@ -9,6 +13,7 @@ import {
   writeSpecFiles,
 } from './services/markdown.js';
 import type {
+  ApiContractSummary,
   CompileOptions,
   CompileResult,
   ConfluencePage,
@@ -18,19 +23,20 @@ import type {
 import { extractFigmaUrls } from './utils/url-extractor.js';
 
 /**
- * Compiles Jira, Confluence, Figma, or raw requirements into atomic Markdown user stories.
+ * Compiles Jira, Confluence, Figma, API contract, or raw requirements into atomic Markdown user stories.
  */
 export async function compileSpec(options: CompileOptions): Promise<CompileResult> {
   const config = loadConfig(options.config);
   const emit = options.onProgress ?? (() => {});
 
   const issueKey = options.issueKey?.trim() || 'LOCAL-SPEC';
-  if (!options.issueKey && !options.confluenceUrl && !options.rawRequirement) {
-    throw new Error('Provide at least one of: issueKey, confluenceUrl, or rawRequirement');
+  if (!options.issueKey && !options.confluenceUrl && !options.rawRequirement && !options.apiContract) {
+    throw new Error('Provide at least one of: issueKey, confluenceUrl, apiContract, or rawRequirement');
   }
 
   let jiraIssue: JiraIssue | undefined;
   let confluencePage: ConfluencePage | undefined;
+  let apiContract: ApiContractSummary | undefined;
   const figmaUrlSet = new Set<string>(options.figmaUrls ?? []);
 
   if (options.issueKey && config.jiraBaseUrl) {
@@ -41,9 +47,27 @@ export async function compileSpec(options: CompileOptions): Promise<CompileResul
 
   const confluenceTarget = options.confluenceUrl || jiraIssue?.confluenceUrls[0];
   if (confluenceTarget && config.confluenceBaseUrl) {
-    emit({ step: 'confluence', progress: 35, message: 'Fetching Confluence page...' });
+    emit({ step: 'confluence', progress: 30, message: 'Fetching Confluence page...' });
     confluencePage = await fetchConfluencePage(config, confluenceTarget);
     for (const u of confluencePage.figmaUrls) figmaUrlSet.add(u);
+  }
+
+  if (options.apiContract?.trim()) {
+    emit({ step: 'apiContract', progress: 45, message: 'Parsing API contract / collection...' });
+    const rawApi = options.apiContract.trim();
+    if (/^https?:\/\//i.test(rawApi) && config.confluenceBaseUrl) {
+      const apiPage = await fetchConfluencePage(config, rawApi);
+      apiContract = {
+        title: apiPage.title,
+        endpoints: [],
+        markdown: apiPage.content,
+      };
+    } else if (!rawApi.startsWith('{') && !rawApi.startsWith('[') && existsSync(rawApi)) {
+      const fileContent = await readFile(rawApi, 'utf8');
+      apiContract = parseApiContract(fileContent, basename(rawApi));
+    } else {
+      apiContract = parseApiContract(rawApi);
+    }
   }
 
   if (options.rawRequirement) {
@@ -52,7 +76,7 @@ export async function compileSpec(options: CompileOptions): Promise<CompileResul
 
   const figma: FigmaMetadata[] = [];
   if (figmaUrlSet.size > 0) {
-    emit({ step: 'figma', progress: 55, message: `Extracting ${figmaUrlSet.size} Figma reference(s)...` });
+    emit({ step: 'figma', progress: 60, message: `Extracting ${figmaUrlSet.size} Figma reference(s)...` });
     for (const url of figmaUrlSet) {
       try {
         figma.push(await fetchFigmaMetadata(config, url));
@@ -77,6 +101,7 @@ export async function compileSpec(options: CompileOptions): Promise<CompileResul
     confluence: confluencePage,
     figmaList: figma,
     rawRequirement: options.rawRequirement,
+    apiContract,
   });
 
   const shouldWrite = options.writeFiles ?? true;
@@ -89,6 +114,7 @@ export async function compileSpec(options: CompileOptions): Promise<CompileResul
       jira: jiraIssue,
       confluence: confluencePage,
       figmaList: figma,
+      apiContract,
     });
     emit({ step: 'done', progress: 100, message: `Done! Generated ${stories.length} story spec(s).` });
 
@@ -96,6 +122,7 @@ export async function compileSpec(options: CompileOptions): Promise<CompileResul
       issueKey,
       jiraIssue,
       confluencePage,
+      apiContract,
       figma,
       stories,
       masterPlanMarkdown: written.masterPlanMarkdown,
@@ -111,6 +138,7 @@ export async function compileSpec(options: CompileOptions): Promise<CompileResul
       jira: jiraIssue,
       confluence: confluencePage,
       figmaList: figma,
+      apiContract,
     });
   }
   const masterPlanMarkdown = buildMasterExecutionPlan({
@@ -126,6 +154,7 @@ export async function compileSpec(options: CompileOptions): Promise<CompileResul
     issueKey,
     jiraIssue,
     confluencePage,
+    apiContract,
     figma,
     stories,
     masterPlanMarkdown,

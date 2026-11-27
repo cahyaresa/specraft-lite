@@ -68,6 +68,12 @@ export interface StorySpec {
   filePath?: string;
 }
 
+export interface ApiContractSummary {
+  title: string;
+  endpoints: string[];
+  markdown: string;
+}
+
 export interface ProgressEvent {
   step: string;
   progress: number;
@@ -83,6 +89,8 @@ export interface CompileOptions {
   rawRequirement?: string;
   /** Optional Figma URLs to extract design metadata from. */
   figmaUrls?: string[];
+  /** Optional API contract (Postman/OpenAPI JSON string, local .json path, or Confluence URL). */
+  apiContract?: string;
   /** Configuration overrides (merged with env and specraft.config.json). */
   config?: SpecraftConfig;
   /** Write generated markdown files to disk (default: true). */
@@ -95,6 +103,7 @@ export interface CompileResult {
   issueKey: string;
   jiraIssue?: JiraIssue;
   confluencePage?: ConfluencePage;
+  apiContract?: ApiContractSummary;
   figma: FigmaMetadata[];
   stories: StorySpec[];
   masterPlanMarkdown: string;

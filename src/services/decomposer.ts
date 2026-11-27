@@ -1,4 +1,5 @@
 import type {
+  ApiContractSummary,
   ConfluencePage,
   FigmaMetadata,
   JiraIssue,
@@ -32,6 +33,7 @@ function buildHeuristicStories(
   confluence?: ConfluencePage,
   figmaList: FigmaMetadata[] = [],
   rawRequirement?: string,
+  apiContract?: ApiContractSummary,
 ): StorySpec[] {
   const title = jira?.summary ?? confluence?.title ?? `Requirement ${issueKey}`;
   const combined = [jira?.description, confluence?.content, rawRequirement]
@@ -41,6 +43,7 @@ function buildHeuristicStories(
 
   const isBug = (jira?.issueType ?? '').toLowerCase().includes('bug');
   const figmaRefs = figmaList.map((f) => `${f.fileName}: ${f.rawUrl}`);
+  const apiSpecs = apiContract?.endpoints ?? [];
 
   const lines = combined
     .split(/\r?\n/)
@@ -68,6 +71,7 @@ function buildHeuristicStories(
           'Add regression unit/integration test covering the failure mode.',
           'Verify backward compatibility with existing callers.',
         ],
+        apiSpecs: apiSpecs.length > 0 ? apiSpecs : undefined,
         figmaReferences: figmaRefs,
         aiPrompt: `Fix bug ${issueKey} (${title}). Context:\n${combined.slice(0, 1200)}`,
       },
@@ -78,6 +82,7 @@ function buildHeuristicStories(
   const hasFrontend =
     figmaList.length > 0 || /\b(ui|page|form|button|modal|table|screen|component|css|html)\b/i.test(combined);
   const hasBackend =
+    apiSpecs.length > 0 ||
     /\b(api|endpoint|database|schema|migration|service|auth|query|rest|graphql)\b/i.test(combined);
 
   if (hasBackend || !hasFrontend) {
@@ -95,6 +100,7 @@ function buildHeuristicStories(
         'Validate request payloads and return structured error responses.',
         'Include unit tests for happy path and edge cases.',
       ],
+      apiSpecs: apiSpecs.length > 0 ? apiSpecs : undefined,
       aiPrompt: `Implement backend API and data layer for ${issueKey} (${title}).`,
     });
   }
@@ -114,6 +120,7 @@ function buildHeuristicStories(
         'Handle loading, empty, and error states gracefully.',
         'Ensure UI matches linked Figma references if provided.',
       ],
+      apiSpecs: apiSpecs.length > 0 ? apiSpecs : undefined,
       figmaReferences: figmaRefs,
       aiPrompt: `Implement frontend UI for ${issueKey} (${title}).`,
     });
@@ -129,6 +136,7 @@ async function callGeminiDecomposition(
   confluence?: ConfluencePage,
   figmaList: FigmaMetadata[] = [],
   rawRequirement?: string,
+  apiContract?: ApiContractSummary,
 ): Promise<StorySpec[]> {
   const model = config.geminiModel || 'gemini-2.5-flash';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.geminiApiKey!)}`;
@@ -160,6 +168,9 @@ Reply ONLY with a valid JSON array of objects, where each object has:
   }
   if (rawRequirement) {
     sections.push(`## Raw Requirement\n${rawRequirement}`);
+  }
+  if (apiContract) {
+    sections.push(`## API Contract / Collection: ${apiContract.title}\n${apiContract.markdown.slice(0, 12000)}`);
   }
   if (figmaList.length > 0) {
     const figmaSummary = figmaList
@@ -233,8 +244,9 @@ export async function decomposeStories(params: {
   confluence?: ConfluencePage;
   figmaList?: FigmaMetadata[];
   rawRequirement?: string;
+  apiContract?: ApiContractSummary;
 }): Promise<StorySpec[]> {
-  const { config, issueKey, jira, confluence, figmaList = [], rawRequirement } = params;
+  const { config, issueKey, jira, confluence, figmaList = [], rawRequirement, apiContract } = params;
 
   if (config.geminiApiKey) {
     try {
@@ -245,11 +257,12 @@ export async function decomposeStories(params: {
         confluence,
         figmaList,
         rawRequirement,
+        apiContract,
       );
     } catch {
       // Fallback gracefully to heuristic decomposition
     }
   }
 
-  return buildHeuristicStories(issueKey, jira, confluence, figmaList, rawRequirement);
+  return buildHeuristicStories(issueKey, jira, confluence, figmaList, rawRequirement, apiContract);
 }

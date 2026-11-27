@@ -51,6 +51,7 @@ export async function startUiServer(port = 4321): Promise<void> {
         const body = await readJsonBody<{
           issueKey?: string;
           confluenceUrl?: string;
+          apiContract?: string;
           figmaUrl?: string;
           rawRequirement?: string;
           writeFiles?: boolean;
@@ -59,6 +60,7 @@ export async function startUiServer(port = 4321): Promise<void> {
         const result = await compileSpec({
           issueKey: body.issueKey?.trim() || undefined,
           confluenceUrl: body.confluenceUrl?.trim() || undefined,
+          apiContract: body.apiContract?.trim() || undefined,
           figmaUrls: body.figmaUrl?.trim() ? [body.figmaUrl.trim()] : undefined,
           rawRequirement: body.rawRequirement?.trim() || undefined,
           writeFiles: body.writeFiles ?? true,
